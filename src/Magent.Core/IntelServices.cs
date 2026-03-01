@@ -1,42 +1,4 @@
-using System.Text.RegularExpressions;
-
 namespace Magent.Core;
-
-public sealed class LocalChatParser
-{
-    private static readonly Regex SpeakerRegex = new(@"\]\s+([^>]+)\s+>", RegexOptions.Compiled);
-
-    public IReadOnlyList<string> ExtractPilotNames(string line)
-    {
-        if (string.IsNullOrWhiteSpace(line)) return [];
-        var match = SpeakerRegex.Match(line);
-        if (match.Success)
-        {
-            return [Normalize(match.Groups[1].Value)];
-        }
-
-        if (line.Contains("Listener:", StringComparison.OrdinalIgnoreCase))
-        {
-            var parts = line.Split(':', 2);
-            if (parts.Length == 2)
-            {
-                return parts[1].Split(',').Select(Normalize).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            }
-        }
-
-        return [];
-    }
-
-    public string? TryExtractSystemName(string line)
-    {
-        const string marker = "Channel Name: Local :";
-        var idx = line.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-        if (idx < 0) return null;
-        return Normalize(line[(idx + marker.Length)..]);
-    }
-
-    private static string Normalize(string value) => value.Trim().Trim('"');
-}
 
 public sealed class PilotThreatScorer
 {
@@ -127,58 +89,6 @@ public sealed class PilotThreatScorer
 
         return !string.IsNullOrWhiteSpace(target)
             && target.Contains(entry.Pattern, StringComparison.OrdinalIgnoreCase);
-    }
-}
-
-public sealed class SystemDangerScorer
-{
-    public SystemDangerScoreResult Score(SystemIntel intel, IReadOnlyList<PilotThreatScoreResult> pilots, IReadOnlyList<DenylistEntry> denylist)
-    {
-        var score = 0;
-        var reasons = new List<string>();
-
-        if (intel.ShipKillsLastHour > 0)
-        {
-            var points = Math.Min(30, intel.ShipKillsLastHour * 3);
-            score += points;
-            reasons.Add($"Recent ship kills in system: {intel.ShipKillsLastHour}.");
-        }
-
-        if (intel.PodKillsLastHour > 0)
-        {
-            var points = Math.Min(20, intel.PodKillsLastHour * 4);
-            score += points;
-            reasons.Add($"Recent pod kills in system: {intel.PodKillsLastHour}.");
-        }
-
-        if (intel.JumpsLastHour > 50)
-        {
-            score += 10;
-            reasons.Add($"High traffic ({intel.JumpsLastHour} jumps/h).");
-        }
-
-        var highCount = pilots.Count(x => x.Band == ThreatBand.High);
-        var extremeCount = pilots.Count(x => x.Band == ThreatBand.Extreme);
-        score += highCount * 10 + extremeCount * 20;
-        if (highCount + extremeCount > 0)
-        {
-            reasons.Add($"Dangerous pilots in local: {highCount} HIGH, {extremeCount} EXTREME.");
-        }
-
-        var denyMatches = pilots.Count(p => denylist.Any(d => p.Reasons.Any(r => r.Contains("Denylist", StringComparison.OrdinalIgnoreCase))));
-        if (denyMatches > 0)
-        {
-            score += Math.Min(20, denyMatches * 5);
-            reasons.Add($"Denylisted entities present ({denyMatches}).");
-        }
-
-        if (reasons.Count == 0)
-        {
-            reasons.Add("Limited intel available; treating as low baseline risk.");
-        }
-
-        score = Math.Clamp(score, 0, 100);
-        return new SystemDangerScoreResult(score, ThreatBanding.FromScore(score), reasons, intel);
     }
 }
 

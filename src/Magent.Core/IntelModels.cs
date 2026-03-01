@@ -12,16 +12,9 @@ public enum ThreatBand
     Extreme
 }
 
-public sealed record IntelConfig(
-    string? ChatlogPath = null,
+public sealed record IntelPasteConfig(
     int PilotScoreTtlMinutes = 10,
-    int SystemScoreTtlSeconds = 120,
-    int AlertCooldownSeconds = 300,
-    ThreatBand SystemAlertThresholdBand = ThreatBand.Med,
-    IReadOnlyList<DenylistEntry>? Denylist = null,
-    string? WebhookUrl = null,
-    int HighPilotWeight = 10,
-    int ExtremePilotWeight = 20);
+    IReadOnlyList<DenylistEntry>? Denylist = null);
 
 public sealed record DenylistEntry(string Type, string Pattern, int Weight, string? Note);
 
@@ -46,24 +39,9 @@ public sealed record PilotIntel(
 
 public sealed record PilotThreatScoreResult(string Name, int Score, ThreatBand Band, IReadOnlyList<string> Reasons, PilotIntel Intel);
 
-public sealed record SystemIntel(
-    int? SystemId,
-    string? SystemName,
-    int JumpsLastHour,
-    int ShipKillsLastHour,
-    int PodKillsLastHour,
-    IReadOnlyList<string> Notes);
-
-public sealed record SystemDangerScoreResult(int Score, ThreatBand Band, IReadOnlyList<string> Reasons, SystemIntel Intel);
-
 public interface IPilotIntelSource
 {
     Task<PilotIntel> ResolvePilotAsync(string name, CancellationToken cancellationToken);
-}
-
-public interface ISystemIntelSource
-{
-    Task<SystemIntel> ResolveSystemAsync(int? systemId, string? systemName, CancellationToken cancellationToken);
 }
 
 public static class ThreatBanding
